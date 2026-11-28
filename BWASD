@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baguio Water Security Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* Colors follow the City Government of Baguio website. Change them here. */
+:root{--pine:#2F5E4E;--deep:#1E4236;--teal:#4C8C7A;--gold:#C8962E;--goldl:#F1DFB3;--sky:#4A6B8A;--tint:#E3F0EA;--bg:#F3F7F5;--panel:#FFFFFF;--fg:#1D2B26;--muted:#5B6E66;--line:#D7E3DD;--ok:#4C8C7A;--warn:#C8962E;--alert:#D9792B;--bad:#B23A2E;--grey:#8FA39B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:'Public Sans',Arial,Helvetica,sans-serif;font-size:14px}
+.band{background:linear-gradient(135deg,var(--deep),var(--pine) 60%,var(--teal));color:#fff}
+.tag{display:inline-block;background:var(--teal);color:#fff;border-radius:4px;padding:4px 10px;font-size:12px;font-weight:700;letter-spacing:.06em;margin-bottom:8px}
+.band .in{max-width:1200px;margin:0 auto;padding:20px 16px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.band h1{margin:0;font-size:30px;font-weight:800;letter-spacing:.01em;text-transform:uppercase}
+.band p{margin:4px 0 0;color:#D7E7DC}
+.btn{display:inline-block;background:#fff;color:var(--deep);border:0;border-radius:6px;padding:9px 14px;font:inherit;font-weight:bold;cursor:pointer}
+#msg{font-size:12px;color:#D7E7DC;margin-top:6px}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px}
+h2{margin:0 0 6px;font-size:17px;color:var(--deep)}
+h3{margin:0 0 6px;font-size:14px;color:var(--deep)}
+.lead{margin:0;line-height:1.55;font-size:15px;max-width:80ch}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.tile{border-top:3px solid var(--teal)}
+.tile,.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.lab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.big{font-size:28px;color:var(--pine);margin:6px 0 2px;font-variant-numeric:tabular-nums;font-weight:bold}
+.note{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.chart{position:relative;min-height:220px}
+.chart svg{width:100%;display:block}
+.chart text{fill:var(--muted);font-size:11px}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);border-radius:6px;padding:5px 8px;font-size:12px;white-space:nowrap;opacity:0}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap;margin-bottom:4px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.hatch{background:repeating-linear-gradient(135deg,var(--gold) 0 2px,#fff 2px 6px);border:1px solid var(--gold)}
+.hatchg{background:repeating-linear-gradient(135deg,var(--grey) 0 2px,#fff 2px 6px);border:1px dashed var(--grey)}
+.small{font-size:12px;color:var(--muted);line-height:1.45}
+.watch{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.watch li{display:flex;gap:8px;align-items:flex-start}
+.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:bold;white-space:nowrap}
+.b-Normal,.b-ok{background:#E3F0EA;color:#2F5E4E}.b-Watch{background:#FBEFC4;color:#7A5A00}.b-Alert{background:#F8D9C0;color:#8A3E0E}.b-Emergency,.b-bad{background:#F6D0CB;color:#8E2219}.b-none{background:#ECEFEC;color:#5A6B60}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip[aria-pressed=true]{border-color:var(--pine);background:var(--tint);font-weight:bold}
+.btn:focus-visible,select:focus-visible,.chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--grey);flex:none;margin-top:4px}
+.s-on{background:var(--ok)}.s-watch{background:var(--warn)}.s-off{background:var(--bad)}.s-base{background:var(--sky)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--muted);font-size:12px;border-bottom:2px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+.num{text-align:right}
+.pb{height:6px;background:#E3E9E4;border-radius:3px;width:70px;display:inline-block;vertical-align:middle;overflow:hidden}
+.pb i{display:block;height:100%;background:var(--pine)}
+select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;font-size:13px}
+.kv b{font-variant-numeric:tabular-nums;text-align:right}
+.insight{margin-top:14px;background:var(--tint);border-radius:8px;padding:14px 16px}
+.insight ul{margin:0 0 8px;padding-left:18px;line-height:1.5}
+.insight li{margin-bottom:6px}
+a{color:var(--pine);font-weight:bold}
+</style>
+</head>
+<body>
+<div class="band"><div class="in">
+  <div><span class="tag">WATER SECURITY</span><h1>Baguio Water Security Dashboard</h1><p>By 2043, Baguio City is a water-secured city.</p></div>
+  <div><label class="btn" for="file">Load updated Excel file</label><input id="file" type="file" accept=".xlsx" hidden><div id="msg"></div></div>
+</div></div>
+<div class="wrap">
+  <p class="lead" id="lead"></p>
+  <section class="tiles">
+    <div class="tile"><div class="lab">Water gap</div><div class="big" id="t-gap">-</div><div class="note">million liters a day (MLD), city need minus supply</div></div>
+    <div class="tile"><div class="lab">Water per person</div><div class="big" id="t-lpp">-</div><div class="note" id="t-lpp-n">liters a day</div></div>
+    <div class="tile"><div class="lab">Need met</div><div class="big" id="t-met">-</div><div class="note">share of city water need reaching users</div></div>
+    <div class="tile"><div class="lab">Non-revenue water</div><div class="big" id="t-nrw">-</div><div class="note">of BWD production lost before it reaches users</div></div>
+    <div class="tile"><div class="lab">Forest cover kept</div><div class="big" id="t-for">-</div><div class="note" id="t-for-n"></div></div>
+    <div class="tile"><div class="lab">Phase 1 milestones</div><div class="big" id="t-ms">-</div><div class="note" id="t-ms-n"></div></div>
+  </section>
+  <section class="card"><h2>Needs attention: water data and indicators</h2><ul class="watch" id="watch"></ul></section>
+  <section class="grid2">
+    <div class="card"><h2>City water need, BWD requirement, and BWD supply</h2>
+      <div class="legend"><span><i class="sw" style="background:var(--deep)"></i>City requirement</span><span><i class="sw" style="background:var(--teal)"></i>BWD water reaching users</span><span><i class="sw hatch"></i>BWD supply deficit</span><span><i class="sw hatchg"></i>Need outside BWD, supply not yet measured</span></div>
+      <div class="chart" id="c-comp"></div>
+      <p class="small" id="c-comp-n"></p></div>
+    <div class="card"><h2>Water per person against the planning standard</h2>
+      <div class="legend"><span><i class="sw" style="background:var(--sky)"></i>Liters per person a day</span><span><i class="sw" style="background:var(--gold)"></i>Planning standard</span></div>
+      <div class="chart" id="c-lpp"></div>
+      <p class="small">People in the city on an average day: residents plus visitors present. Daytime students and workers will be added once an agreed figure is available.</p></div>
+  </section>
+  <section class="card"><div class="row"><h2>Dry season and El Ni&ntilde;o watch</h2><span class="badge b-none" id="stage">No readings yet</span></div>
+    <div class="grid2">
+      <div><div class="kv" id="dw-kv"></div>
+        <p class="small" style="margin-top:10px">Data sources: <a href="https://bagong.pagasa.dost.gov.ph/climate/el-nino-la-nina/advisories" target="_blank" rel="noopener">PAGASA El Ni&ntilde;o advisories</a> &middot; <a href="https://bagong.pagasa.dost.gov.ph/climate/el-nino-la-nina/monitoring" target="_blank" rel="noopener">PAGASA ENSO monitoring</a> &middot; <a href="https://bagong.pagasa.dost.gov.ph/climate/climate-monitoring" target="_blank" rel="noopener">PAGASA rainfall monitoring</a> &middot; <a href="https://pdrf.maps.arcgis.com/apps/dashboards/5430aaf77d4b4bd5b7b35a88f9e84a69" target="_blank" rel="noopener">PDRF El Ni&ntilde;o Dashboard</a></p></div>
+      <div><h3>Rainfall in Baguio, % of normal, by month</h3><div class="chart" id="c-rain" style="min-height:190px"></div><p class="small" id="rain-src"></p></div>
+    </div>
+    <div class="insight"><h3>What the numbers mean</h3><ul id="insights"></ul>
+      <p class="small"><b>Why these readings matter.</b> Rainfall refills the aquifer and springs. Well levels show whether the aquifer is being drawn down faster than it refills. Spring flow shows what households outside BWD can rely on. BWD production shows what can reach taps. Together they tell the city when to move from Watch to Alert and start rationing early, before taps run dry.</p></div>
+  </section>
+  <section class="card"><h2>Watersheds and forest cover</h2>
+    <div class="grid2">
+      <div><h3>Proclaimed forest reserves (ha)</h3><div class="legend"><span><i class="sw" style="background:#D7E3DD"></i>Area within Baguio</span><span><i class="sw" style="background:var(--teal)"></i>Remaining green cover</span></div><div class="chart" id="c-res"></div><p class="small">Source: City Planning, Development and Sustainability Office (CPDSO), Baguio City, 2025 assessment of conservation areas. Reserve boundaries per presidential proclamations.</p></div>
+      <div><h3>Protection and replenishment, latest year</h3><div class="kv" id="ws-kv"></div><p class="small" style="margin-top:10px">These show whether the land that refills the aquifer is being protected and restored. Values come from the Watersheds sheet.</p></div>
+    </div></section>
+  <section class="card"><div class="row"><h2>Indicators</h2>
+      <select id="goal" aria-label="Goal area"><option value="">All goal areas</option><option>Governance</option><option>Socio-economic</option><option>Environment and supply</option></select></div>
+    <div class="chips" id="chips"></div>
+    <div class="tw"><table><thead><tr><th>Code</th><th>Indicator</th><th>Unit</th><th class="num">Baseline</th><th class="num">Latest</th><th>Year</th><th class="num">2030 target</th><th class="num">2043 target</th><th>Progress to 2030</th><th>Status</th></tr></thead><tbody id="ind"></tbody></table></div>
+    <p class="small">Status compares the latest value with a straight line from baseline to target. Targets marked proposed are for the Water Resources Board to confirm.</p></section>
+  <section class="card"><h2>Phase 1 milestones</h2>
+    <div class="tw"><table><thead><tr><th>Stage</th><th>Milestone</th><th>Lead</th><th>Due</th><th>Status</th></tr></thead><tbody id="ms"></tbody></table></div>
+    <p class="small">Stages: A Approve and establish, B Institutionalize, C Operationalize, D Sustain toward 2043.</p></section>
+  <p class="small">Figures from the Baguio Water District (BWD) are preliminary until BWD confirms them. Prepared under the IWRM Plan of Baguio City with the BRIDGE Project, PDRF.</p>
+</div>
+<script>
+let IND=[{"code": "G1", "goal_area": "Governance", "part": "Working institutions", "indicator": "Water Resources Board meetings held", "unit": "meetings/yr", "better": "Higher", "baseline_year": 2025, "baseline": null, "target_2030": 4, "target_2043": 4, "target_status": "Proposed", "latest_year": null, "latest": null, "expected": null, "progress": null, "status": "No data", "phase": "Phase 1", "lead": "CPDSO (Board secretariat)"}, {"code": "G2", "goal_area": "Governance", "part": "Working institutions", "indicator": "Phase 1 milestones completed", "unit": "%", "better": "Higher", "baseline_year": 2026, "baseline": 0, "target_2030": 1, "target_2043": 1, "target_status": "Confirmed", "latest_year": 2026, "latest": 0, "expected": 0, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "IWRM Unit (Milestones sheet)"}, {"code": "G3", "goal_area": "Governance", "part": "Know our water", "indicator": "Deep wells registered, share of estimated total", "unit": "%", "better": "Higher", "baseline_year": 2025, "baseline": 0, "target_2030": 1, "target_2043": 1, "target_status": "Proposed", "latest_year": 2025, "latest": 0, "expected": 0, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "CEPMO, NWRB"}, {"code": "G4", "goal_area": "Governance", "part": "Know our water", "indicator": "Agencies sharing data under the MOU (CEPMO, BWD, NWRB, DENR)", "unit": "agencies", "better": "Higher", "baseline_year": 2025, "baseline": 0, "target_2030": 4, "target_2043": 4, "target_status": "Proposed", "latest_year": 2025, "latest": 0, "expected": 0, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "IWRM Unit"}, {"code": "G5", "goal_area": "Governance", "part": "Accountability", "indicator": "Yearly water report card published", "unit": "1 = yes", "better": "Higher", "baseline_year": 2025, "baseline": 0, "target_2030": 1, "target_2043": 1, "target_status": "Confirmed", "latest_year": 2025, "latest": 0, "expected": 0, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "IWRM Unit"}, {"code": "E1", "goal_area": "Environment and supply", "part": "Enough", "indicator": "Citywide water gap (need minus supply)", "unit": "MLD", "better": "Lower", "baseline_year": 2025, "baseline": 27.103, "target_2030": 20, "target_2043": 0, "target_status": "Proposed", "latest_year": 2025, "latest": 27.103, "expected": 27.103, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "Supply-Demand sheet"}, {"code": "E2", "goal_area": "Environment and supply", "part": "Enough", "indicator": "Water reaching users from all counted sources", "unit": "MLD", "better": "Higher", "baseline_year": 2025, "baseline": 35.4543, "target_2030": 45, "target_2043": 62.6, "target_status": "Proposed", "latest_year": 2025, "latest": 35.4543, "expected": 35.4543, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "Supply-Demand sheet"}, {"code": "E3", "goal_area": "Environment and supply", "part": "Enough", "indicator": "Water available per person in the city", "unit": "L/person/day", "better": "Higher", "baseline_year": 2025, "baseline": 85.0123, "target_2030": 110, "target_2043": 150, "target_status": "Proposed", "latest_year": 2025, "latest": 85.0123, "expected": 85.0123, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "Supply-Demand sheet"}, {"code": "R1", "goal_area": "Socio-economic", "part": "Reliable", "indicator": "Non-revenue water", "unit": "%", "better": "Lower", "baseline_year": 2025, "baseline": 0.1781, "target_2030": 0.15, "target_2043": 0.12, "target_status": "Proposed", "latest_year": 2025, "latest": 0.1781, "expected": 0.1781, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "BWD"}, {"code": "R2", "goal_area": "Socio-economic", "part": "Reliable", "indicator": "Average hours of supply a day in the dry season", "unit": "hours/day", "better": "Higher", "baseline_year": 2025, "baseline": null, "target_2030": 18, "target_2043": 24, "target_status": "Proposed", "latest_year": null, "latest": null, "expected": null, "progress": null, "status": "No data", "phase": "Phase 1", "lead": "BWD"}, {"code": "R3", "goal_area": "Socio-economic", "part": "Fair access", "indicator": "Population with Level 3 (piped) access", "unit": "%", "better": "Higher", "baseline_year": 2025, "baseline": 0.9606, "target_2030": 0.98, "target_2043": 1, "target_status": "Proposed", "latest_year": 2025, "latest": 0.9606, "expected": 0.9606, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "BWD, CPDSO"}, {"code": "A1", "goal_area": "Socio-economic", "part": "Affordable", "indicator": "Households spending more than 5% of income on water", "unit": "%", "better": "Lower", "baseline_year": 2025, "baseline": null, "target_2030": null, "target_2043": null, "target_status": "To be set", "latest_year": null, "latest": null, "expected": null, "progress": null, "status": "No data", "phase": "Phase 1", "lead": "CSWDO, CBMS"}, {"code": "S1", "goal_area": "Socio-economic", "part": "Safe", "indicator": "Drinking water samples meeting national standards (PNSDW)", "unit": "%", "better": "Higher", "baseline_year": 2025, "baseline": null, "target_2030": 0.95, "target_2043": 1, "target_status": "Proposed", "latest_year": null, "latest": null, "expected": null, "progress": null, "status": "No data", "phase": "Phase 1", "lead": "HSO, BWD"}, {"code": "X1", "goal_area": "Socio-economic", "part": "Climate-smart economy", "indicator": "Establishments and households with rainwater harvesting", "unit": "count", "better": "Higher", "baseline_year": 2025, "baseline": null, "target_2030": null, "target_2043": null, "target_status": "To be set", "latest_year": null, "latest": null, "expected": null, "progress": null, "status": "No data", "phase": "Phase 1", "lead": "CEO, CBAO"}, {"code": "W1", "goal_area": "Environment and supply", "part": "Protect watersheds", "indicator": "Green cover remaining in proclaimed forest reserves", "unit": "ha", "better": "Higher", "baseline_year": 2025, "baseline": 187.83, "target_2030": 187.82, "target_2043": 200, "target_status": "Proposed", "latest_year": 2025, "latest": 187.83, "expected": 187.83, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "CEPMO, CPDSO"}, {"code": "W2", "goal_area": "Environment and supply", "part": "Protect watersheds", "indicator": "Recharge zone area protected or adopted", "unit": "ha", "better": "Higher", "baseline_year": 2025, "baseline": 0, "target_2030": null, "target_2043": null, "target_status": "To be set", "latest_year": 2025, "latest": 0, "expected": null, "progress": null, "status": "No target", "phase": "Phase 1", "lead": "CEPMO, DENR-CAR"}, {"code": "W3", "goal_area": "Environment and supply", "part": "Protect watersheds", "indicator": "Wastewater treated, share of wastewater generated", "unit": "%", "better": "Higher", "baseline_year": 2025, "baseline": 0.382, "target_2030": 0.6, "target_2043": 1, "target_status": "Proposed", "latest_year": 2025, "latest": 0.382, "expected": 0.382, "progress": 0, "status": "Baseline only", "phase": "Phase 1", "lead": "CEO, BWD"}, {"code": "D1", "goal_area": "Environment and supply", "part": "Protect downstream", "indicator": "Monitored river stations meeting water quality class", "unit": "%", "better": "Higher", "baseline_year": 2025, "baseline": null, "target_2030": null, "target_2043": null, "target_status": "To be set", "latest_year": null, "latest": null, "expected": null, "progress": null, "status": "No data", "phase": "Phase 1", "lead": "EMB-CAR, CEPMO"}, {"code": "W4", "goal_area": "Environment and supply", "part": "Protect watersheds", "indicator": "Groundwater extraction as a share of safe yield", "unit": "%", "better": "Lower", "baseline_year": 2025, "baseline": null, "target_2030": null, "target_2043": 1, "target_status": "Phase 2", "latest_year": null, "latest": null, "expected": null, "progress": null, "status": "No data", "phase": "Phase 2", "lead": "IWRM Unit, NWRB"}, {"code": "W5", "goal_area": "Environment and supply", "part": "Protect watersheds", "indicator": "Average depth to groundwater in observation wells", "unit": "m", "better": "Lower", "baseline_year": 2025, "baseline": null, "target_2030": null, "target_2043": null, "target_status": "Phase 2", "latest_year": null, "latest": null, "expected": null, "progress": null, "status": "No data", "phase": "Phase 2", "lead": "IWRM Unit, BWD"}], SUP=[{"year": "2025", "bwd_production": 43.137, "nrw": 0.1781, "net_bwd_supply": 35.4543, "other_supply": null, "total_supply": 35.4543, "residents": 407538, "tourists": 1157160, "water_need": 62.5573, "gap": 27.103, "people_in_city": 417048.9041, "liters_per_person": 85.0123, "standard": 150, "share_met": 0.5667, "bwd_connections": 51331, "bwd_requirement": 42.1899, "bwd_deficit": 6.7356, "outside_need": 20.3675}], MS=[{"no": 1, "stage": "A", "milestone": "Clean draft of the IWRM Plan submitted", "lead": "PDRF; CPDSO", "due": "2026-11-30", "status": "In progress", "completed": null}, {"no": 2, "stage": "A", "milestone": "Public presentation of the Plan", "lead": "CPDSO; PDRF", "due": "2026-12-02", "status": "Not started", "completed": null}, {"no": 3, "stage": "A", "milestone": "BWD answers the 24 data clarification questions", "lead": "BWD", "due": "2026-12-31", "status": "Not started", "completed": null}, {"no": 4, "stage": "A", "milestone": "City Council adopts the Plan", "lead": "City Council", "due": "2027-03-31", "status": "Not started", "completed": null}, {"no": 5, "stage": "A", "milestone": "EO creating the IWRM Unit and TWG and fixing Board meetings", "lead": "City Mayor", "due": "2027-03-31", "status": "Not started", "completed": null}, {"no": 6, "stage": "A", "milestone": "First Water Resources Board meeting under the Plan", "lead": "City Mayor; CPDSO", "due": "2027-03-31", "status": "Not started", "completed": null}, {"no": 7, "stage": "A", "milestone": "Joint DAO requested from DENR, DILG, and NWRB", "lead": "City Mayor", "due": "2027-03-31", "status": "Not started", "completed": null}, {"no": 8, "stage": "B", "milestone": "Data-sharing MOU signed (CEPMO, BWD, NWRB, DENR)", "lead": "IWRM Unit", "due": "2027-06-30", "status": "Not started", "completed": null}, {"no": 9, "stage": "B", "milestone": "Deep-well registry designed; counting starts with barangays", "lead": "CEPMO", "due": "2027-06-30", "status": "Not started", "completed": null}, {"no": 10, "stage": "B", "milestone": "Terms of reference for the water resources assessment", "lead": "IWRM Unit", "due": "2027-06-30", "status": "Not started", "completed": null}, {"no": 11, "stage": "B", "milestone": "IWRM budget lines in the 2028 AIP", "lead": "CBO; CPDSO", "due": "2027-06-30", "status": "Not started", "completed": null}, {"no": 12, "stage": "B", "milestone": "Water resources assessment procured", "lead": "IWRM Unit", "due": "2027-09-30", "status": "Not started", "completed": null}, {"no": 13, "stage": "B", "milestone": "Rainwater harvesting, incentive, and Environment Code ordinances filed", "lead": "City Council", "due": "2027-09-30", "status": "Not started", "completed": null}, {"no": 14, "stage": "B", "milestone": "Resolutions requested for four Baguio sub-watershed councils", "lead": "DENR-CAR", "due": "2027-09-30", "status": "Not started", "completed": null}, {"no": 15, "stage": "B", "milestone": "Adopt-A-Recharge Zone program launched", "lead": "CEPMO", "due": "2027-12-31", "status": "Not started", "completed": null}, {"no": 16, "stage": "B", "milestone": "District metering in the first high-loss area", "lead": "BWD", "due": "2027-12-31", "status": "Not started", "completed": null}, {"no": 17, "stage": "B", "milestone": "First yearly water data report published", "lead": "IWRM Unit", "due": "2027-12-31", "status": "Not started", "completed": null}, {"no": 18, "stage": "B", "milestone": "First dry-season drill held", "lead": "CDRRMO; BWD", "due": "2027-12-31", "status": "Not started", "completed": null}, {"no": 19, "stage": "B", "milestone": "Four sub-watershed councils organized with manuals of operation", "lead": "DENR-CAR; CEPMO", "due": "2028-04-30", "status": "Not started", "completed": null}, {"no": 20, "stage": "C", "milestone": "Plan sections updated using study results", "lead": "IWRM Unit", "due": "2029-06-30", "status": "Not started", "completed": null}, {"no": 21, "stage": "C", "milestone": "Public and private investment plans prepared", "lead": "IWRM Unit; LFC", "due": "2029-06-30", "status": "Not started", "completed": null}, {"no": 22, "stage": "D", "milestone": "Plan Version 2.0 adopted by the City Council", "lead": "City Council", "due": "2030-12-31", "status": "Not started", "completed": null}], RES=[{"reserve": "Busol Forest Reserve", "proclamation": "Proclamation 15", "area_ha": 112, "remaining_ha": 103.79, "lost_share": 0.0733, "year": 2025}, {"reserve": "Buyog Forest Reserve", "proclamation": "Proclamation 93, s. 1992", "area_ha": 21.93, "remaining_ha": 15.69, "lost_share": 0.2845, "year": 2025}, {"reserve": "Camp 8", "proclamation": "Proclamation 107, s. 1936", "area_ha": 27.5, "remaining_ha": 24.62, "lost_share": 0.1047, "year": 2025}, {"reserve": "Crystal Cave", "proclamation": "Proclamation 16", "area_ha": 3.46, "remaining_ha": 1.62, "lost_share": 0.5318, "year": 2025}, {"reserve": "Forbes Park Lot 1", "proclamation": "Proclamation 10", "area_ha": 26.26, "remaining_ha": 18.94, "lost_share": 0.2788, "year": 2025}, {"reserve": "Forbes Park Lot 2", "proclamation": "Proclamation 10", "area_ha": 3.81, "remaining_ha": 3.28, "lost_share": 0.1391, "year": 2025}, {"reserve": "Forbes Park Lot 3", "proclamation": "Proclamation 10", "area_ha": 21.23, "remaining_ha": 13.34, "lost_share": 0.3716, "year": 2025}, {"reserve": "Lucnab Forest Reserve", "proclamation": "Proclamation 178", "area_ha": 5.98, "remaining_ha": 5.6, "lost_share": 0.0635, "year": 2025}, {"reserve": "Pucsusan Forest Reserve", "proclamation": "Proclamation 2035", "area_ha": 0.95, "remaining_ha": 0.95, "lost_share": 0, "year": 2025}], MEAS=[{"measure": "Area reforested or rehabilitated", "unit": "ha", "latest_year": null, "latest": null}, {"measure": "Trees planted and surviving after one year", "unit": "trees", "latest_year": null, "latest": null}, {"measure": "Recharge zone area protected or adopted", "unit": "ha", "latest_year": null, "latest": null}, {"measure": "New encroachments recorded inside forest reserves", "unit": "cases", "latest_year": null, "latest": null}, {"measure": "Encroachments cleared or resolved", "unit": "cases", "latest_year": null, "latest": null}, {"measure": "Sub-basins with improving Watershed Health Index", "unit": "sub-basins", "latest_year": null, "latest": null}, {"measure": "Rainwater harvesting tanks installed", "unit": "tanks", "latest_year": null, "latest": null}, {"measure": "Monitored wells with rising or stable water level", "unit": "%", "latest_year": null, "latest": null}], DRT=[{"month": "2026-01", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-02", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-03", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-04", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-05", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-06", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-07", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-08", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-09", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-10", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-11", "enso": "El Nino Advisory", "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2026-12", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-01", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-02", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-03", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-04", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-05", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-06", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-07", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-08", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-09", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-10", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-11", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2027-12", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-01", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-02", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-03", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-04", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-05", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-06", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-07", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-08", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-09", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-10", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-11", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}, {"month": "2028-12", "enso": null, "rainfall_pct": null, "well_depth_m": null, "well_change_m": null, "spring_pct": null, "bwd_mld": null, "supply_hours": null, "stage": "No data"}], META={"reporting_year": 2026, "updated": "2026-11-28", "normal_production": 43.137, "scen_lo": 0.1, "scen_hi": 0.25};
+const state={goal:'',status:''};
+const num=v=>(v===null||v===undefined||v===''||isNaN(+v))?null:+v;
+const f1=v=>v.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+const f0=v=>Math.round(v).toLocaleString('en-US');
+const pc=(v,d)=>(v*100).toFixed(d===undefined?1:d)+'%';
+function fmt(v,u){const n=num(v);if(n===null)return '';if(u==='%')return pc(n);if(['MLD','ha','m'].includes(u))return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return f0(n);}
+function el(t,x,c){const e=document.createElement(t);if(x!==undefined&&x!==null)e.textContent=x;if(c)e.className=c;return e;}
+const stCls=s=>s==='On track'?'s-on':s==='Watch'?'s-watch':s==='Off track'?'s-off':s==='Baseline only'?'s-base':'';
+const NS='http://www.w3.org/2000/svg';
+function svgBox(box,W,H){box.replaceChildren();const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.setAttribute('role','img');const tip=el('div',null,'tip');box.appendChild(s);box.appendChild(tip);
+  const add=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||s).appendChild(e);return e;};
+  const hover=(node,txt)=>{node.addEventListener('pointermove',ev=>{const b=box.getBoundingClientRect();tip.style.opacity=1;tip.style.left=Math.min(ev.clientX-b.left+10,b.width-190)+'px';tip.style.top=(ev.clientY-b.top-34)+'px';tip.textContent=txt;});node.addEventListener('pointerleave',()=>tip.style.opacity=0);};
+  return {s,add,hover};}
+function defs(add){const d=add('defs',{});[['hg','#C8962E'],['hx','#8FA39B']].forEach(([id,c])=>{const p=add('pattern',{id,width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},d);add('rect',{width:6,height:6,fill:'#fff'},p);add('line',{x1:0,y1:0,x2:0,y2:6,stroke:c,'stroke-width':2.5},p);});}
+function nice(v){const p=Math.pow(10,Math.floor(Math.log10(v)));const n=v/p;const s=n<=1.5?0.25:n<=3?0.5:n<=6?1:2;return Math.ceil(v/(s*p))*s*p;}
+function yAxis(add,y,maxV,m,W,ticks){for(let i=0;i<=ticks;i++){const v=maxV*i/ticks;add('line',{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),stroke:'#E6ECE7'});const t=add('text',{x:m.l-6,y:y(v)+4,'text-anchor':'end'});t.textContent=f0(v);}}
+
+function latestSup(){const r=SUP.filter(x=>num(x.bwd_production)!==null).sort((a,b)=>+a.year-+b.year);return r[r.length-1];}
+function render(){
+  const L=latestSup();
+  document.getElementById('msg').textContent='Figures as of '+new Date(META.updated+'T00:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})+'. Reporting year '+META.reporting_year+'.';
+  const resA=RES.reduce((a,r)=>a+(num(r.area_ha)||0),0), resR=RES.reduce((a,r)=>a+(num(r.remaining_ha)||0),0);
+  document.getElementById('lead').textContent=L?`In ${L.year}, water reaching BWD users met about ${pc(+L.share_met,0)} of the city's water need, a gap of ${f1(+L.gap)} million liters a day. Even for its own connections, BWD fell ${f1(+L.bwd_deficit)} million liters a day short. Each person in the city had about ${f0(+L.liters_per_person)} liters a day, against a planning standard of ${f0(+L.standard)} liters. The proclaimed forest reserves keep ${pc(resR/resA,0)} of their green cover.`:'No yearly supply data yet.';
+  document.getElementById('t-gap').textContent=L?f1(+L.gap):'-';
+  document.getElementById('t-lpp').textContent=L?f0(+L.liters_per_person)+' L':'-';
+  document.getElementById('t-lpp-n').textContent=L?'liters a day; standard is '+f0(+L.standard)+' L':'liters a day';
+  document.getElementById('t-met').textContent=L?pc(+L.share_met,0):'-';
+  document.getElementById('t-nrw').textContent=L?pc(+L.nrw):'-';
+  document.getElementById('t-for').textContent=resA?pc(resR/resA,0):'-';
+  document.getElementById('t-for-n').textContent=resA?`${f1(resR)} of ${f1(resA)} ha of reserves still green`:'';
+  const today=new Date().toISOString().slice(0,10);
+  const done=MS.filter(r=>r.status==='Done').length, overdue=MS.filter(r=>r.status!=='Done'&&r.due&&r.due<today);
+  document.getElementById('t-ms').textContent=MS.length?`${done} of ${MS.length}`:'-';
+  document.getElementById('t-ms-n').textContent=`done; ${overdue.length} overdue`;
+  watch(L,overdue); comp(L); insights(); lpp(); drought(); reserves(); measures(); chips(); table(); milestones();
+}
+function watch(L,overdue){
+  const ul=document.getElementById('watch');ul.replaceChildren();const items=[];
+  if(L){items.push(['bad','Act',`The city gets ${f1(+L.total_supply)} of the ${f1(+L.water_need)} MLD it needs, a daily gap of ${f1(+L.gap)} MLD, or ${f0(+L.liters_per_person)} liters per person a day against a ${f0(+L.standard)}-liter standard.`]);
+    if(num(L.bwd_deficit)>0)items.push(['bad','Act',`BWD delivers ${f1(+L.net_bwd_supply)} of the ${f1(+L.bwd_requirement)} MLD its own connections need, a deficit of ${f1(+L.bwd_deficit)} MLD.`]);}
+  const nrw=IND.find(r=>r.code==='R1');if(nrw&&num(nrw.latest)!==null&&num(nrw.target_2030)!==null&&+nrw.latest>+nrw.target_2030)items.push(['Watch','Watch',`Non-revenue water is ${pc(+nrw.latest)}, above the 2030 target of ${pc(+nrw.target_2030,0)}. Every point cut adds water without a new well.`]);
+  IND.filter(r=>r.status==='Off track').forEach(r=>items.push(['bad','Act',`${r.indicator}: off track (${fmt(r.latest,r.unit)} in ${r.latest_year}, 2030 target ${fmt(r.target_2030,r.unit)}).`]));
+  IND.filter(r=>r.status==='Watch').forEach(r=>items.push(['Watch','Watch',`${r.indicator}: slightly behind (${fmt(r.latest,r.unit)} in ${r.latest_year}).`]));
+  const D=DRT.filter(r=>r.stage&&r.stage!=='No data');const d=D[D.length-1];const e=[...DRT].reverse().find(r=>r.enso);
+  if(d&&['Watch','Alert','Emergency'].includes(d.stage))items.push([d.stage,d.stage,`Dry-season stage is ${d.stage} as of ${d.month}.`]);
+  if(e&&/El Nino/i.test(e.enso)&&!d)items.push(['Alert','Alert',`PAGASA has an ${e.enso} in effect (${e.month}), but no monthly readings have been entered. Enter rainfall, well levels, spring flow, and BWD production now.`]);
+  overdue.forEach(r=>items.push(['bad','Act',`Overdue milestone: ${r.milestone} (due ${r.due}, ${r.lead}).`]));
+  const waterCodes=['R2','S1','A1','D1','W4','W5','G1','G3','G4'];
+  const missing=IND.filter(r=>waterCodes.includes(r.code)&&(r.status==='No data'||r.status==='No target'||(r.code==='G3'&&+r.latest===0)));
+  missing.forEach(r=>items.push(['none','Data needed',`${r.indicator} (${r.lead}).`]));
+  if(L&&num(L.other_supply)===null)items.push(['none','Data needed','Supply from private wells, springs, community systems, and water delivery (citywide water balance; hydrological study).']);
+  items.push(['none','Data needed','Daytime students and workers in the city, to measure water per person fully (CPDSO).']);
+  items.forEach(([c,l,t])=>{const li=el('li');li.appendChild(el('span',l,'badge b-'+c));li.appendChild(el('span',t));ul.appendChild(li);});
+}
+function comp(L){
+  const box=document.getElementById('c-comp');const note=document.getElementById('c-comp-n');
+  if(!L){box.textContent='No yearly data yet.';return;}
+  const need=+L.water_need, del=+L.net_bwd_supply, req=num(L.bwd_requirement), def=num(L.bwd_deficit), out=num(L.outside_need), prod=num(L.bwd_production), lost=prod!==null?prod-del:null;
+  const W=Math.max(320,box.clientWidth),H=260,m={t:22,r:10,b:40,l:40};const {add,hover}=svgBox(box,W,H);defs(add);
+  const maxV=nice(need*1.12), y=v=>H-m.b-(v/maxV)*(H-m.t-m.b);yAxis(add,y,maxV,m,W,4);
+  const band=(W-m.l-m.r)/3, bw=Math.min(band*0.55,110);
+  const bars=[['City requirement',[[need,'#1E4236','City water requirement: '+f1(need)+' MLD',f1(need)]],f1(need)+' MLD'],
+    ['BWD requirement',[[del,'#4C8C7A','BWD water reaching users: '+f1(del)+' MLD',f1(del)],[def||0,'url(#hg)','BWD supply deficit: '+f1(def||0)+' MLD',f1(def||0)]],req!==null?f1(req)+' MLD needed':''],
+    ['Outside BWD',[[out||0,'url(#hx)','Need outside BWD service: '+f1(out||0)+' MLD; supply not yet measured',f1(out||0)]],'Supply unknown']];
+  bars.forEach(([lab,parts,top],i)=>{const cx=m.l+band*i+band/2;let base=0;
+    parts.forEach(([v,c,tt,lb])=>{if(!v)return;const r=add('rect',{x:cx-bw/2,y:y(base+v),width:bw,height:y(base)-y(base+v),fill:c,stroke:c.startsWith('url')?(c.includes('hg')?'#C8962E':'#8FA39B'):'none','stroke-dasharray':c.includes('hx')?'4 3':''});hover(r,tt);
+      const t=add('text',{x:cx,y:y(base+v/2)+4,'text-anchor':'middle',style:'font-weight:bold;font-size:12px;fill:'+(c.startsWith('url')?'#1D2B26':'#fff')});t.textContent=lb;base+=v;});
+    const t=add('text',{x:cx,y:H-m.b+16,'text-anchor':'middle',style:'font-size:12px'});t.textContent=lab;
+    const t2=add('text',{x:cx,y:y(base)-7,'text-anchor':'middle',style:'font-weight:bold'});t2.textContent=top;});
+  note.textContent=`${L.year}. BWD is expected to deliver ${req!==null?f1(req):'-'} MLD to its ${num(L.bwd_connections)!==null?f0(+L.bwd_connections):''} connections (billed use per connection), but ${f1(del)} MLD reaches users, a deficit of ${def!==null?f1(def):'-'} MLD. BWD produced ${prod!==null?f1(prod):'-'} MLD and lost ${lost!==null?f1(lost):'-'} MLD before it reached users. The remaining ${out!==null?f1(out):'-'} MLD of city need lies outside BWD service and is met by private wells, springs, community systems, and water delivery. Their supply will be updated once the hydrological study and the citywide water balance are completed.`;
+}
+function lpp(){
+  const box=document.getElementById('c-lpp');const rows=SUP.filter(x=>num(x.liters_per_person)!==null).sort((a,b)=>+a.year-+b.year);
+  if(!rows.length){box.textContent='No yearly data yet.';return;}
+  const std=num(rows[rows.length-1].standard)||150;const W=Math.max(320,box.clientWidth),H=250,m={t:20,r:10,b:30,l:40};const {add,hover}=svgBox(box,W,H);
+  const maxV=nice(Math.max(std,...rows.map(r=>+r.liters_per_person))*1.15), y=v=>H-m.b-(v/maxV)*(H-m.t-m.b);yAxis(add,y,maxV,m,W,4);
+  const band=(W-m.l-m.r)/Math.max(rows.length,1), bw=Math.min(band*0.6,80);
+  rows.forEach((r,i)=>{const cx=m.l+band*i+band/2,v=+r.liters_per_person;const b=add('rect',{x:cx-bw/2,y:y(v),width:bw,height:y(0)-y(v),fill:'#4A6B8A'});hover(b,`${r.year}: ${f0(v)} liters per person a day`);
+    const t=add('text',{x:cx,y:y(v)-5,'text-anchor':'middle'});t.textContent=f0(v)+' L';const t2=add('text',{x:cx,y:H-10,'text-anchor':'middle'});t2.textContent=r.year;});
+  add('line',{x1:m.l,x2:W-m.r,y1:y(std),y2:y(std),stroke:'#C8962E','stroke-width':2.5,'stroke-dasharray':'6 4'});const t=add('text',{x:W-m.r,y:y(std)-6,'text-anchor':'end',style:'fill:#7A5A00;font-weight:bold'});t.textContent='Standard '+f0(std)+' L';
+}
+let RAIN_EST=null, RAIN_MSG='';
+function rainSeries(){const R=DRT.filter(r=>num(r.rainfall_pct)!==null).map(r=>({month:r.month,pct:+r.rainfall_pct,src:'PAGASA'}));if(R.length)return {rows:R,src:'Rainfall readings entered by the IWRM Unit from PAGASA.'};
+  if(RAIN_EST&&RAIN_EST.length)return {rows:RAIN_EST,src:'Estimate from Open-Meteo (ERA5 reanalysis) for Baguio, compared with the 1991-2020 average. Replace with PAGASA station readings in the Excel file.'};return {rows:[],src:RAIN_MSG};}
+async function fetchRain(){
+  try{const now=new Date();const end=new Date(now.getFullYear(),now.getMonth(),0);const start=new Date(end.getFullYear()-1,end.getMonth()+1,1);const iso=d=>d.toISOString().slice(0,10);
+    const base='https://archive-api.open-meteo.com/v1/archive?latitude=16.4023&longitude=120.596&daily=precipitation_sum&timezone=Asia%2FManila';
+    const [a,b]=await Promise.all([fetch(`${base}&start_date=${iso(start)}&end_date=${iso(end)}`).then(r=>r.json()),fetch(`${base}&start_date=1991-01-01&end_date=2020-12-31`).then(r=>r.json())]);
+    const sum=(js)=>{const m={};js.daily.time.forEach((t,i)=>{const v=js.daily.precipitation_sum[i];if(v===null)return;const k=t.slice(0,7);m[k]=(m[k]||0)+v;});return m;};
+    const recent=sum(a), hist=sum(b), norm={};Object.entries(hist).forEach(([k,v])=>{const mm=k.slice(5);(norm[mm]=norm[mm]||[]).push(v);});
+    RAIN_EST=Object.keys(recent).sort().map(k=>{const n=norm[k.slice(5)];const avg=n.reduce((x,y)=>x+y,0)/n.length;return {month:k,pct:avg>0?recent[k]/avg:null,mm:recent[k],normal:avg,src:'estimate'};}).filter(r=>r.pct!==null);
+  }catch(e){RAIN_MSG='Rainfall estimate could not be loaded. Enter PAGASA readings in the Excel file, or check the internet connection.';}
+  drought();insights();
+}
+function latestDrought(){const D=DRT.filter(r=>r.stage&&r.stage!=='No data');return D[D.length-1];}
+function drought(){
+  const d=latestDrought();const badge=document.getElementById('stage');const rs=rainSeries();const lastR=rs.rows[rs.rows.length-1];
+  let stage=d?d.stage:null, label=d?`${d.stage} (${d.month})`:null;
+  if(!d&&lastR&&rs.rows===RAIN_EST){const p=lastR.pct;stage=p<0.4?'Emergency':p<0.6?'Alert':p<0.8?'Watch':'Normal';label=`${stage} (${lastR.month}, rainfall only, provisional)`;}
+  badge.textContent=label||'No readings yet';badge.className='badge b-'+(stage||'none');
+  const e=[...DRT].reverse().find(r=>r.enso);const L=latestSup();
+  const kv=document.getElementById('dw-kv');kv.replaceChildren();
+  const pairs=[['PAGASA ENSO status',e?`${e.enso} (${e.month})`:'Not entered'],['Rainfall, % of normal',lastR?`${pc(lastR.pct,0)} (${lastR.month}${rs.rows===RAIN_EST?', estimate':''})`:'No data'],
+    ['Well water level change from last year',d&&num(d.well_change_m)!==null?(d.well_change_m>0?'+':'')+(+d.well_change_m).toFixed(1)+' m':'No data'],['Spring flow, % of normal',d&&num(d.spring_pct)!==null?pc(+d.spring_pct,0):'No data'],
+    ['BWD production, latest month',d&&num(d.bwd_mld)!==null?f1(+d.bwd_mld)+' MLD':'Not entered'],['BWD water reaching users, latest year',L?f1(+L.net_bwd_supply)+' MLD ('+L.year+')':'No data'],['Hours of supply a day',d&&num(d.supply_hours)!==null?f0(+d.supply_hours):'No data']];
+  pairs.forEach(([a,b])=>{kv.appendChild(el('span',a));kv.appendChild(el('b',b));});
+  document.getElementById('rain-src').textContent=rs.src;
+  const box=document.getElementById('c-rain');const R=rs.rows;
+  if(!R.length){box.replaceChildren(el('p',RAIN_EST===null&&!RAIN_MSG?'Loading the rainfall estimate...':'No rainfall readings yet.','small'));return;}
+  const W=Math.max(300,box.clientWidth),H=190,m={t:12,r:10,b:28,l:40};const {add,hover}=svgBox(box,W,H);
+  const maxV=Math.max(1.5,...R.map(r=>r.pct))*1.05, y=v=>H-m.b-(v/maxV)*(H-m.t-m.b), band=(W-m.l-m.r)/R.length;
+  [[1,'Normal','#8FA39B'],[0.8,'Watch','#C8962E'],[0.6,'Alert','#D9792B'],[0.4,'Emergency','#B23A2E']].forEach(([v,l,c])=>{add('line',{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),stroke:c,'stroke-dasharray':'4 3'});const tx=add('text',{x:m.l-4,y:y(v)+4,'text-anchor':'end'});tx.textContent=pc(v,0);});
+  R.forEach((r,i)=>{const c=r.pct<0.4?'#B23A2E':r.pct<0.6?'#D9792B':r.pct<0.8?'#C8962E':'#4C8C7A';const bx=add('rect',{x:m.l+band*i+band*0.15,y:y(r.pct),width:band*0.7,height:y(0)-y(r.pct),fill:c});
+    hover(bx,`${r.month}: ${pc(r.pct,0)} of normal`+(r.mm!==undefined?` (${f0(r.mm)} mm vs ${f0(r.normal)} mm)`:''));if(i%2===0||R.length<8){const tx=add('text',{x:m.l+band*i+band/2,y:H-8,'text-anchor':'middle'});tx.textContent=r.month.slice(2);}});
+}
+function insights(){
+  const ul=document.getElementById('insights');ul.replaceChildren();const L=latestSup();if(!L){ul.appendChild(el('li','No supply data yet.'));return;}
+  const add=t=>ul.appendChild(el('li',t));const need=+L.water_need,net=+L.net_bwd_supply,lpp=+L.liters_per_person,ppl=+L.people_in_city,nrw=+L.nrw;
+  const lo=num(META.scen_lo)??0.1, hi=num(META.scen_hi)??0.25, normal=num(META.normal_production)??43.137;
+  const e=[...DRT].reverse().find(r=>r.enso);const d=latestDrought();const rs=rainSeries();const lastR=rs.rows[rs.rows.length-1];
+  add(`Today: ${f1(net)} MLD reaches users against a city need of ${f1(need)} MLD, about ${f0(lpp)} liters per person a day. BWD is ${f1(+L.bwd_deficit)} MLD short of what its own connections need, and loses ${pc(nrw)} of what it produces.`);
+  if(e&&/El Nino/i.test(e.enso))add(`PAGASA status: ${e.enso} (${e.month}). PAGASA reported a very strong El Niño expected to last into the first half of 2027, with way below normal rainfall in the early months of 2027. Less rain now means less recharge for wells and springs in the dry months ahead.`);
+  if(lastR){const p=lastR.pct;add(`Rainfall in ${lastR.month} was ${pc(p,0)} of normal${rs.rows===RAIN_EST?' (estimate)':''}. `+(p<0.6?'That is far below normal; the aquifer and springs are getting much less recharge than usual.':p<0.8?'That is below normal; recharge is reduced.':'That is close to normal for the month.'));}
+  if(d&&num(d.well_change_m)!==null&&+d.well_change_m>0)add(`Monitored wells are ${(+d.well_change_m).toFixed(1)} m deeper than a year ago. Pumps lift water further and wells yield less as levels fall.`);
+  if(d&&num(d.spring_pct)!==null&&+d.spring_pct<0.8)add(`Springs are flowing at ${pc(+d.spring_pct,0)} of normal. Households that rely on springs outside BWD service are the first to feel it.`);
+  if(d&&num(d.bwd_mld)!==null){const p=+d.bwd_mld,r=p*(1-nrw);add(`Measured impact (${d.month}): BWD produced ${f1(p)} MLD, ${pc(p/normal,0)} of normal. About ${f1(r)} MLD reached users, ${f0(r*1e6/ppl)} liters per person a day, and the daily gap was about ${f1(need-r)} MLD.`);}
+  else add(`If a very strong El Niño cuts BWD production by ${pc(lo,0)} to ${pc(hi,0)} in the dry months, water reaching users falls to ${f1(net*(1-hi))} to ${f1(net*(1-lo))} MLD, the daily gap widens to as much as ${f1(need-net*(1-hi))} MLD, and each person gets about ${f0(lpp*(1-hi))} to ${f0(lpp*(1-lo))} liters a day. This is a planning scenario; it is replaced by measured figures once monthly BWD production is entered.`);
+  const have=d?[d.rainfall_pct,d.well_change_m,d.spring_pct,d.bwd_mld].filter(v=>num(v)!==null).length:0;
+  add(have===4?`All four readings are in for ${d.month}. The stage and impact above are based on measured data.`:`${have} of 4 monthly readings entered${d?' for '+d.month:''}. Missing readings: `+[['rainfall',d&&num(d.rainfall_pct)!==null],['well levels',d&&num(d.well_change_m)!==null],['spring flow',d&&num(d.spring_pct)!==null],['BWD production',d&&num(d.bwd_mld)!==null]].filter(x=>!x[1]).map(x=>x[0]).join(', ')+'. The IWRM Unit updates these monthly so the public can follow the dry season.');
+}
+function reserves(){
+  const box=document.getElementById('c-res');const rows=[...RES].sort((a,b)=>b.area_ha-a.area_ha);
+  const W=Math.max(320,box.clientWidth),rh=26,m={t:6,r:60,b:6,l:150},H=m.t+m.b+rh*rows.length;const {add,hover}=svgBox(box,W,H);
+  const maxV=Math.max(...rows.map(r=>+r.area_ha)), x=v=>m.l+(v/maxV)*(W-m.l-m.r);
+  rows.forEach((r,i)=>{const yy=m.t+i*rh;const a=add('rect',{x:m.l,y:yy+4,width:x(+r.area_ha)-m.l,height:rh-8,fill:'#D7E3DD'});const g=add('rect',{x:m.l,y:yy+4,width:x(+r.remaining_ha)-m.l,height:rh-8,fill:'#4C8C7A'});
+    [a,g].forEach(n=>hover(n,`${r.reserve}: ${f1(+r.remaining_ha)} of ${f1(+r.area_ha)} ha green; ${pc(+r.lost_share,0)} lost`));
+    const t=add('text',{x:m.l-6,y:yy+rh/2+4,'text-anchor':'end'});t.textContent=r.reserve.replace(' Forest Reserve','');const v=add('text',{x:x(+r.area_ha)+5,y:yy+rh/2+4,style:(+r.lost_share>0.25?'fill:#B23A2E;font-weight:bold':'')});v.textContent=(+r.lost_share>0?'-':'')+pc(+r.lost_share,0)+' lost';});
+}
+function measures(){const kv=document.getElementById('ws-kv');kv.replaceChildren();MEAS.forEach(r=>{kv.appendChild(el('span',r.measure));kv.appendChild(el('b',r.latest===null||r.latest===undefined?'No data':(r.unit==='%'?pc(+r.latest,0):f0(+r.latest)+' '+r.unit)+' ('+r.latest_year+')'));});}
+function chips(){const box=document.getElementById('chips');box.replaceChildren();
+  [['','All'],['On track','On track'],['Watch','Watch'],['Off track','Off track'],['Baseline only','Baseline only'],['No data','No data or target']].forEach(([s,label])=>{const b=el('button',null,'chip');b.type='button';b.setAttribute('aria-pressed',state.status===s?'true':'false');if(s)b.appendChild(el('i',null,'dot '+stCls(s)));
+    const c=s?IND.filter(r=>s==='No data'?(r.status==='No data'||r.status==='No target'):r.status===s).length:IND.length;b.appendChild(document.createTextNode(label+' '+c));b.onclick=()=>{state.status=s;chips();table();};box.appendChild(b);});}
+function table(){const tb=document.getElementById('ind');tb.replaceChildren();
+  const rows=IND.filter(r=>(!state.goal||r.goal_area===state.goal)&&(!state.status||(state.status==='No data'?(r.status==='No data'||r.status==='No target'):r.status===state.status)));
+  rows.forEach(r=>{const tr=el('tr');tr.appendChild(el('td',r.code));const ti=el('td',r.indicator);if(r.target_status==='Proposed')ti.appendChild(el('div','Targets proposed','small'));tr.appendChild(ti);tr.appendChild(el('td',r.unit));
+    tr.appendChild(el('td',fmt(r.baseline,r.unit),'num'));tr.appendChild(el('td',fmt(r.latest,r.unit),'num'));tr.appendChild(el('td',r.latest_year?String(r.latest_year):'','small'));
+    tr.appendChild(el('td',fmt(r.target_2030,r.unit),'num'));tr.appendChild(el('td',fmt(r.target_2043,r.unit),'num'));
+    const pg=el('td');const p=num(r.progress);if(p!==null){const b=el('span',null,'pb');const i=el('i');i.style.width=Math.max(0,Math.min(1,p))*100+'%';b.appendChild(i);pg.appendChild(b);pg.appendChild(document.createTextNode(' '+pc(p,0)));}tr.appendChild(pg);
+    const sc=el('td');sc.appendChild(el('i',null,'dot '+stCls(r.status)));sc.appendChild(document.createTextNode(' '+(r.status||'')));tr.appendChild(sc);tb.appendChild(tr);});
+  if(!rows.length){const tr=el('tr');const td=el('td','No indicators match this filter.','small');td.colSpan=10;tr.appendChild(td);tb.appendChild(tr);}}
+function milestones(){const tb=document.getElementById('ms');tb.replaceChildren();const today=new Date().toISOString().slice(0,10);
+  MS.forEach(r=>{const tr=el('tr');[r.stage,r.milestone,r.lead,r.due?new Date(r.due+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):''].forEach(t=>tr.appendChild(el('td',t)));
+    const over=r.status!=='Done'&&r.due&&r.due<today;const td=el('td');td.appendChild(el('i',null,'dot '+(r.status==='Done'?'s-on':(over||r.status==='Delayed')?'s-off':r.status==='In progress'?'s-watch':'')));td.appendChild(document.createTextNode(' '+(r.status||'')+(over?', overdue':'')));tr.appendChild(td);tb.appendChild(tr);});}
+
+// Read the Excel tracker
+function readWorkbook(wb){
+  const sh=n=>{const s=wb.Sheets[n];if(!s)throw new Error('The sheet "'+n+'" is missing.');return s;};
+  const ws=sh('Indicators'),sd=sh('Supply-Demand'),ms=sh('Milestones'),wt=sh('Watersheds'),dw=sh('Drought Watch'),st=sh('Settings');
+  const v=(s,a)=>{const c=s[a];return c?(c.v===''?null:c.v):null;};const col=XLSX.utils.encode_col;
+  const dt=x=>{if(x===null||x==='')return null;if(typeof x==='number'){const d=XLSX.SSF.parse_date_code(x);return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;}return String(x).slice(0,10);};
+  const keys=['code','goal_area','part','indicator','unit','better','baseline_year','baseline','target_2030','target_2043','target_status','latest_year','latest','expected','progress','status','phase','lead'];
+  const ind=[];for(let r=5;r<200;r++){if(!v(ws,'A'+r))break;const o={};keys.forEach((k,j)=>o[k]=v(ws,col(j)+r));ind.push(o);}
+  const map={5:'bwd_production',6:'nrw',7:'net_bwd_supply',8:'other_supply',9:'total_supply',10:'residents',11:'tourists',14:'water_need',15:'gap',18:'people_in_city',20:'liters_per_person',21:'standard',22:'share_met',23:'bwd_connections',25:'bwd_requirement',26:'bwd_deficit',27:'outside_need'};
+  const sup=[];for(let c=2;c<60;c++){const y=v(sd,col(c)+'4');if(!y)break;if(v(sd,col(c)+'5')===null)continue;const o={year:String(y)};for(const r in map)o[map[r]]=v(sd,col(c)+r);sup.push(o);}
+  const mr=[];for(let r=5;r<200;r++){if(!v(ms,'C'+r))break;mr.push({no:v(ms,'A'+r),stage:v(ms,'B'+r),milestone:v(ms,'C'+r),lead:v(ms,'D'+r),due:dt(v(ms,'E'+r)),status:v(ms,'F'+r),completed:dt(v(ms,'G'+r))});}
+  const res=[];for(let r=5;r<=13;r++){if(!v(wt,'A'+r))continue;res.push({reserve:v(wt,'A'+r),proclamation:v(wt,'B'+r),area_ha:v(wt,'C'+r),remaining_ha:v(wt,'D'+r),lost_share:v(wt,'E'+r),year:v(wt,'F'+r)});}
+  const meas=[];for(let r=19;r<=26;r++){let ly=null,lv=null;for(let c=2;c<60;c++){const y=v(wt,col(c)+'18');if(!y)break;const x=v(wt,col(c)+r);if(x!==null){ly=String(y);lv=x;}}meas.push({measure:v(wt,'A'+r),unit:v(wt,'B'+r),latest_year:ly,latest:lv});}
+  const dr=[];for(let r=5;r<200;r++){const mo=v(dw,'A'+r);if(mo===null)break;const m=dt(mo);dr.push({month:m?m.slice(0,7):'',enso:v(dw,'B'+r),rainfall_pct:v(dw,'C'+r),well_depth_m:v(dw,'D'+r),well_change_m:v(dw,'E'+r),spring_pct:v(dw,'F'+r),bwd_mld:v(dw,'G'+r),supply_hours:v(dw,'H'+r),stage:v(dw,'I'+r)});}
+  IND=ind;SUP=sup;MS=mr;RES=res;MEAS=meas;DRT=dr;META={reporting_year:v(st,'B5'),updated:dt(v(st,'B12'))||new Date().toISOString().slice(0,10),normal_production:v(st,'B31'),scen_lo:v(st,'B37'),scen_hi:v(st,'B38')};
+}
+document.getElementById('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const msg=document.getElementById('msg');const rd=new FileReader();
+  rd.onload=()=>{try{if(typeof XLSX==='undefined')throw new Error('The Excel reader did not load. Check the internet connection.');readWorkbook(XLSX.read(rd.result,{type:'array'}));render();msg.textContent='Showing '+f.name+'. '+msg.textContent;}catch(err){msg.textContent='Could not read the file. '+err.message+' Open and save it in Excel first so the formulas are calculated.';}};rd.readAsArrayBuffer(f);});
+document.getElementById('goal').addEventListener('change',e=>{state.goal=e.target.value;table();});
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(render,150);});
+render();
+fetchRain();
+</script>
+</body>
+</html>
